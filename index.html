@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Online Attendance System</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#1e293b}
+header{background:#173b68;color:white;text-align:center;padding:28px 15px}
+header h1{margin:0 0 8px}
+header p{margin:0;color:#dbeafe}
+.container{max-width:950px;margin:28px auto;padding:0 15px}
+.panel{background:white;border-radius:14px;padding:22px;margin-bottom:20px;box-shadow:0 5px 18px #0f172a12}
+h2{margin-top:0;color:#173b68}
+.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+input,button{font:inherit;padding:11px 13px;border-radius:8px}
+input{border:1px solid #cbd5e1;min-width:180px}
+button{border:0;cursor:pointer;color:white;background:#2563eb}
+button:hover{filter:brightness(.94)}
+button.green{background:#16834a}button.red{background:#dc3545}
+button.gray{background:#475569}button:disabled{opacity:.5;cursor:not-allowed}
+table{width:100%;border-collapse:collapse;margin-top:16px}
+th,td{padding:12px 9px;border-bottom:1px solid #e2e8f0;text-align:left}
+th{background:#eff6ff;color:#173b68}
+.status{font-weight:bold}
+.present{color:#16834a}.absent{color:#dc3545}.notmarked{color:#64748b}
+.summary{display:flex;gap:12px;flex-wrap:wrap}
+.stat{flex:1;min-width:120px;background:#eff6ff;padding:15px;border-radius:10px}
+.stat strong{display:block;font-size:25px;color:#173b68;margin-top:5px}
+.actions{display:flex;gap:7px;flex-wrap:wrap}
+.note{font-size:13px;color:#64748b;line-height:1.5}
+@media(max-width:600px){th,td{font-size:13px;padding:9px 5px}.panel{padding:15px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Online Attendance System</h1>
+  <p>Simple student attendance management project</p>
+</header>
+<main class="container">
+  <section class="panel">
+    <h2>Attendance Dashboard</h2>
+    <div class="summary">
+      <div class="stat">Total Students<strong id="total">0</strong></div>
+      <div class="stat">Present<strong id="presentCount">0</strong></div>
+      <div class="stat">Absent<strong id="absentCount">0</strong></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Add Student</h2>
+    <div class="controls">
+      <input id="studentName" type="text" placeholder="Enter student name">
+      <input id="studentRoll" type="text" placeholder="Enter roll number">
+      <button onclick="addStudent()">Add Student</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Mark Attendance</h2>
+    <div class="controls">
+      <label for="attendanceDate">Date:</label>
+      <input id="attendanceDate" type="date">
+      <button class="gray" onclick="resetToday()">Clear marks for this date</button>
+    </div>
+    <table>
+      <thead><tr><th>Roll No.</th><th>Student Name</th><th>Status</th><th>Mark Attendance</th></tr></thead>
+      <tbody id="studentRows"></tbody>
+    </table>
+    <p class="note">Choose Present or Absent for each student. Attendance is saved automatically in this browser.</p>
+    <div class="actions">
+      <button class="green" onclick="exportCSV()">Download Attendance CSV</button>
+    </div>
+  </section>
+  <section class="panel">
+    <h2>Project Information</h2>
+    <p>This project demonstrates adding students, marking daily attendance, viewing totals, and exporting records to a CSV spreadsheet.</p>
+    <p class="note"><strong>Important:</strong> This beginner version stores information in this browser on this device. Publishing the website does not create a shared school database. Do not enter private or sensitive student information into this demo.</p>
+  </section>
+</main>
+<script>
+const STORAGE_KEY = "attendance_project_students_v1";
+const RECORD_KEY = "attendance_project_records_v1";
+let students = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+let records = JSON.parse(localStorage.getItem(RECORD_KEY) || "{}");
+const dateInput = document.getElementById("attendanceDate");
+dateInput.value = new Date().toLocaleDateString("en-CA");
+dateInput.addEventListener("change", render);
+
+function saveData(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(students));
+  localStorage.setItem(RECORD_KEY, JSON.stringify(records));
+}
+function addStudent(){
+  const name = document.getElementById("studentName").value.trim();
+  const roll = document.getElementById("studentRoll").value.trim();
+  if(!name || !roll){alert("Please enter both student name and roll number.");return;}
+  if(students.some(s => s.roll.toLowerCase() === roll.toLowerCase())){alert("That roll number already exists.");return;}
+  students.push({name,roll});
+  saveData();
+  document.getElementById("studentName").value="";
+  document.getElementById("studentRoll").value="";
+  render();
+}
+function markAttendance(roll,status){
+  const date=dateInput.value;
+  if(!date){alert("Please choose a date.");return;}
+  if(!records[date]) records[date]={};
+  records[date][roll]=status;
+  saveData();render();
+}
+function resetToday(){
+  const date=dateInput.value;
+  if(!date)return;
+  if(confirm("Clear all attendance marks for "+date+"?")){
+    delete records[date];saveData();render();
+  }
+}
+function render(){
+  const date=dateInput.value;
+  const day=records[date] || {};
+  let present=0,absent=0;
+  const tbody=document.getElementById("studentRows");
+  tbody.innerHTML="";
+  students.forEach(s=>{
+    const status=day[s.roll] || "";
+    if(status==="Present")present++;
+    if(status==="Absent")absent++;
+    const tr=document.createElement("tr");
+    const td1=document.createElement("td");td1.textContent=s.roll;
+    const td2=document.createElement("td");td2.textContent=s.name;
+    const td3=document.createElement("td");td3.className="status "+(status==="Present"?"present":status==="Absent"?"absent":"notmarked");td3.textContent=status||"Not marked";
+    const td4=document.createElement("td");td4.className="actions";
+    const p=document.createElement("button");p.className="green";p.textContent="Present";p.onclick=()=>markAttendance(s.roll,"Present");
+    const a=document.createElement("button");a.className="red";a.textContent="Absent";a.onclick=()=>markAttendance(s.roll,"Absent");
+    td4.append(p,a);tr.append(td1,td2,td3,td4);tbody.appendChild(tr);
+  });
+  if(students.length===0){tbody.innerHTML='<tr><td colspan="4">No students added yet. Add students above to begin.</td></tr>';}
+  document.getElementById("total").textContent=students.length;
+  document.getElementById("presentCount").textContent=present;
+  document.getElementById("absentCount").textContent=absent;
+}
+function exportCSV(){
+  const date=dateInput.value;
+  if(!date){alert("Choose a date first.");return;}
+  const day=records[date]||{};
+  const rows=[["Date","Roll Number","Student Name","Attendance"]];
+  students.forEach(s=>rows.push([date,s.roll,s.name,day[s.roll]||"Not marked"]));
+  const csv=rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");
+  const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8;"});
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement("a");link.href=url;link.download="attendance-"+date+".csv";link.click();
+  URL.revokeObjectURL(url);
+}
+render();
+</script>
+</body>
+</html>
